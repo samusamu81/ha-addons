@@ -2,6 +2,10 @@
 
 [FakeNUT](DOCS.md) · #ha-addons
 
+## 3.2.0
+- 🇮🇹 UPS vero: nuove opzioni `real_ups_user` e `real_ups_password` (utente della porta 3494 che può mandare solo `shutdown.return`, `shutdown.stop` e i comandi del cicalino) e `real_ups_offdelay` (predefinito 120 s, `ondelay` 30 s in più). Senza utente la 3494 resta in sola lettura.
+- 🇬🇧 Real UPS: new options `real_ups_user` and `real_ups_password` (port 3494 user allowed to send only `shutdown.return`, `shutdown.stop` and the beeper commands) and `real_ups_offdelay` (default 120 s, `ondelay` 30 s more). Without a user, port 3494 stays read only.
+
 ## 3.1.0
 - 🇮🇹 Nuova opzione `force_shutdown` (predefinita `false`): il file `.sol` si cancella appena il dispositivo risulta spento, così riaccenderlo a mano non lo fa rispegnere. Con l'UPS vero il file resta finché l'UPS è a batteria. Con `true`, comportamento di prima: il file resta fino all'ON.
 - 🇬🇧 New option `force_shutdown` (default `false`): the `.sol` file is deleted as soon as the device is off, so powering it on by hand does not shut it down again. With the real UPS the file stays while the UPS is on battery. With `true`, previous behavior: the file stays until ON.

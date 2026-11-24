@@ -23,6 +23,15 @@ configuration:
   real_ups_port:
     name: Real UPS port
     description: Port of the real UPS, usually auto.
+  real_ups_user:
+    name: Real UPS command user
+    description: "Optional. User on port 3494 allowed to send the real UPS shutdown.return, shutdown.stop and the beeper commands (for example from HA's NUT integration). Empty = read only. Letters, digits and _."
+  real_ups_password:
+    name: Real UPS command password
+    description: "Password of the user above. No quotes, backslashes or line breaks."
+  real_ups_offdelay:
+    name: Real UPS shutdown delay
+    description: "Seconds between shutdown.return and the UPS turning its output off (driver offdelay, default 120): the time Home Assistant has to shut down. The power-on delay (ondelay) is 30 seconds more."
   debug:
     name: Debug
     description: Log every NUT request with the client IP.

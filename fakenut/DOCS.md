@@ -51,6 +51,9 @@ ping_interval: 10              # secondi tra un ping e l'altro
 lock_minutes: 5                # durata massima del blocco dopo un comando
 force_shutdown: false          # true = chi si riaccende a mano si rispegne (vedi sotto)
 real_ups: false                # UPS vero collegato in USB (vedi sotto)
+real_ups_user: ""              # facoltativo: utente per i comandi dell'UPS vero
+real_ups_password: ""
+real_ups_offdelay: 120         # secondi tra shutdown.return e lo spegnimento dell'uscita
 ```
 
 | Voce | Cosa vuol dire |
@@ -123,6 +126,20 @@ Se invece la batteria finisce, al ritorno della corrente i dispositivi con il ri
 ## UPS vero (facoltativo)
 Con un UPS collegato in USB al dispositivo di Home Assistant: `real_ups: true`, `real_ups_driver` (di solito `usbhid-ups`) e `real_ups_port` (`auto`). Parte un server NUT standard sulla porta **3494**, da aggiungere in HA con l'integrazione **Network UPS Tools**. I client di FakeNUT non lo vedono: per spegnerli in un blackout serve un'automazione, per esempio "a batteria da 3 minuti → spegni gli interruttori".
 
+**Comandi all'UPS vero (dalla 3.2.0).** Senza utente la porta 3494 è in sola lettura. Con `real_ups_user` e `real_ups_password` quell'utente può mandare solo:
+
+| Comando | Cosa fa |
+|---|---|
+| `shutdown.return` | dopo `real_ups_offdelay` secondi spegne l'uscita e la riaccende quando torna la rete |
+| `shutdown.stop` | annulla uno `shutdown.return` non ancora eseguito |
+| `beeper.enable`, `beeper.disable`, `beeper.mute` | cicalino |
+
+`load.off` e `shutdown.stayoff` non sono permessi: lascerebbero spento anche Home Assistant. Gli stessi dati vanno nell'integrazione **Network UPS Tools** (utente e password), che allora offre i comandi come azioni del dispositivo.
+
+**Perché `shutdown.return`:** se Home Assistant si spegne a batteria bassa e poi la corrente torna prima che la batteria finisca, l'uscita dell'UPS non si interrompe mai e il dispositivo di HA resta spento (un Raspberry Pi fermo non riparte da solo). Con `shutdown.return` l'UPS toglie corrente e la ridà al ritorno della rete, così tutto riparte. Un'automazione tipica: UPS a batteria e carica ≤ 20% → `shutdown.return`, poi `hassio.host_shutdown`. Le prese di un UPS piccolo di solito non si comandano una per una: `shutdown.return` spegne **tutta** l'uscita.
+
+`real_ups_offdelay` (predefinito 120 s, opzione `offdelay` del driver) deve bastare a spegnere Home Assistant. Il ritardo di riaccensione (`ondelay`) è 30 s in più, come richiede `usbhid-ups`. Se la corrente torna mentre il conto alla rovescia è in corso, molti UPS completano comunque il ciclo (spengono e riaccendono l'uscita): va provato sul proprio modello.
+
 ## Rete e sicurezza
 ### Porte
 | Porta | Protocollo | Chi la usa | Direzione |
@@ -137,7 +154,7 @@ L'add-on usa la **rete dell'host**: deve vedere il vero IP dei client e mandare 
 Se un client è in un'altra VLAN, il firewall deve permettergli la 3493 verso Home Assistant. Meglio solo da quell'IP.
 
 ### Cosa può fare un client "cattivo"
-- **Comandare:** niente. FakeNUT non accetta comandi (`SET`, `INSTCMD`, `FSD` → `ACCESS-DENIED`) e non spegne niente di sua iniziativa. Gli interruttori si comandano solo da Home Assistant, via MQTT.
+- **Comandare:** niente. FakeNUT non accetta comandi (`SET`, `INSTCMD`, `FSD` → `ACCESS-DENIED`) e non spegne niente di sua iniziativa. Gli interruttori si comandano solo da Home Assistant, via MQTT. Sulla 3494 (UPS vero) solo `real_ups_user`, se impostato, può mandare `shutdown.return`, `shutdown.stop` e i comandi del cicalino; la password viaggia in chiaro, come in ogni NUT.
 - **Leggere:** chi è in rete può chiedere lo stato. Chi ha l'IP di un dispositivo dell'elenco legge il suo stato ("in rete" o "a batteria"): è un'informazione poco sensibile. FakeNUT riconosce i dispositivi **solo dall'IP**.
 - **Ingannare un dispositivo:** chi riesce a prendere il posto di Home Assistant in rete (stesso IP, ARP spoofing) può far credere a un NAS che l'UPS è scarico e farlo spegnere. È il limite di NUT stesso, che non cifra niente: vale per qualsiasi server NUT in chiaro.
 - **Annegarlo di richieste:** limitato. Massimo **10 connessioni per IP** e **100 in totale**; una connessione ferma da 5 minuti si chiude; righe lunghe oltre 64 KB vengono scartate. Oltre i limiti le connessioni vengono rifiutate, e nel registro compare "troppe connessioni". Un attacco forte da dentro la rete può comunque rallentare l'add-on, come ogni servizio: per questo FakeNUT va tenuto solo sulla rete di casa.
@@ -204,6 +221,9 @@ ping_interval: 10              # seconds between pings
 lock_minutes: 5                # maximum lock time after a command
 force_shutdown: false          # true = a device powered on by hand shuts down again (see below)
 real_ups: false                # real UPS on USB (see below)
+real_ups_user: ""              # optional: user for the real UPS commands
+real_ups_password: ""
+real_ups_offdelay: 120         # seconds between shutdown.return and the output turning off
 ```
 
 | Option | Meaning |
@@ -276,6 +296,20 @@ If the battery does run out, when the mains return the devices with power recove
 ## Real UPS (optional)
 With a UPS connected via USB to the Home Assistant machine: `real_ups: true`, `real_ups_driver` (usually `usbhid-ups`) and `real_ups_port` (`auto`). A standard NUT server starts on port **3494**; add it in HA with the **Network UPS Tools** integration. FakeNUT's clients do not see it: to shut them down in a blackout you need an automation, for example "on battery for 3 minutes → turn the switches off".
 
+**Real UPS commands (since 3.2.0).** Without a user, port 3494 is read only. With `real_ups_user` and `real_ups_password` that user can send only:
+
+| Command | What it does |
+|---|---|
+| `shutdown.return` | after `real_ups_offdelay` seconds turns the output off, and back on when the mains return |
+| `shutdown.stop` | cancels a `shutdown.return` not yet carried out |
+| `beeper.enable`, `beeper.disable`, `beeper.mute` | beeper |
+
+`load.off` and `shutdown.stayoff` are not allowed: they would leave Home Assistant off as well. Enter the same user and password in the **Network UPS Tools** integration, which then offers the commands as device actions.
+
+**Why `shutdown.return`:** if Home Assistant shuts down on low battery and the mains return before the battery runs out, the UPS output is never interrupted and the HA machine stays off (a halted Raspberry Pi does not restart by itself). With `shutdown.return` the UPS cuts the power and restores it when the mains return, so everything restarts. A typical automation: UPS on battery and charge ≤ 20% → `shutdown.return`, then `hassio.host_shutdown`. The outlets of a small UPS usually cannot be switched one by one: `shutdown.return` turns off the **whole** output.
+
+`real_ups_offdelay` (default 120 s, the driver's `offdelay` option) must be long enough for Home Assistant to shut down. The power-on delay (`ondelay`) is 30 s more, as `usbhid-ups` requires. If the mains return during the countdown, many UPSes still complete the cycle (output off, then on): test it on your model.
+
 ## Network and security
 ### Ports
 | Port | Protocol | Used by | Direction |
@@ -290,7 +324,7 @@ The add-on uses the **host network**: it must see the clients' real IP and send 
 If a client is on another VLAN, the firewall must allow it to reach port 3493 on Home Assistant, ideally only from that IP.
 
 ### What a "malicious" client can do
-- **Give commands:** nothing. FakeNUT accepts no commands (`SET`, `INSTCMD`, `FSD` → `ACCESS-DENIED`) and never shuts anything down by itself. The switches are controlled only from Home Assistant, via MQTT.
+- **Give commands:** nothing. FakeNUT accepts no commands (`SET`, `INSTCMD`, `FSD` → `ACCESS-DENIED`) and never shuts anything down by itself. The switches are controlled only from Home Assistant, via MQTT. On port 3494 (real UPS) only `real_ups_user`, if set, can send `shutdown.return`, `shutdown.stop` and the beeper commands; the password travels in plain text, as in any NUT.
 - **Read:** anyone on the network can ask for the status. Whoever uses the IP of a listed device reads that device's status ("online" or "on battery"): not very sensitive information. FakeNUT recognizes devices **by IP only**.
 - **Deceive a device:** someone who takes Home Assistant's place on the network (same IP, ARP spoofing) can make a NAS believe the UPS is low and shut it down. This is a limit of NUT itself, which encrypts nothing: it applies to any plain-text NUT server.
 - **Flood it with requests:** limited. At most **10 connections per IP** and **100 in total**; a connection idle for 5 minutes is closed; lines longer than 64 KB are dropped. Beyond the limits connections are refused, and the log shows "troppe connessioni" (too many connections). A heavy attack from inside the network can still slow the add-on down, like any service: that is why FakeNUT must stay on the home network only.

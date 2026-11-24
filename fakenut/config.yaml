@@ -1,5 +1,5 @@
 name: FakeNUT
-version: "3.1.0"
+version: "3.2.0"
 slug: fakenut
 url: https://github.com/samusamu81/ha-addons/tree/main/fakenut
 description: >-
@@ -36,6 +36,9 @@ options:
   real_ups: false
   real_ups_driver: usbhid-ups
   real_ups_port: auto
+  real_ups_user: ""
+  real_ups_password: ""
+  real_ups_offdelay: 120
 schema:
   devices:
     - name: match(^[a-z0-9_]+$)
@@ -51,4 +54,7 @@ schema:
   real_ups: bool
   real_ups_driver: str
   real_ups_port: str
+  real_ups_user: match(^$|^[A-Za-z0-9_]+$)?
+  real_ups_password: password?
+  real_ups_offdelay: int(20,600)?
   debug: bool?

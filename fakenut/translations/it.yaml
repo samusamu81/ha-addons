@@ -23,6 +23,15 @@ configuration:
   real_ups_port:
     name: Porta dell'UPS vero
     description: Porta dell'UPS vero, di solito auto.
+  real_ups_user:
+    name: Utente dei comandi dell'UPS vero
+    description: "Facoltativo. Utente della porta 3494 che può mandare all'UPS vero shutdown.return, shutdown.stop e i comandi del cicalino (per esempio dall'integrazione NUT di HA). Vuoto = solo lettura. Lettere, cifre e _."
+  real_ups_password:
+    name: Password dei comandi dell'UPS vero
+    description: "Password dell'utente qui sopra. Senza virgolette, barre rovesciate né a capo."
+  real_ups_offdelay:
+    name: Ritardo di spegnimento dell'UPS vero
+    description: "Secondi tra shutdown.return e lo spegnimento dell'uscita dell'UPS (offdelay del driver, predefinito 120): il tempo che ha Home Assistant per spegnersi. Il ritardo di riaccensione (ondelay) è 30 secondi in più."
   debug:
     name: Debug
     description: Scrive nel registro ogni domanda NUT con l'IP del client.
